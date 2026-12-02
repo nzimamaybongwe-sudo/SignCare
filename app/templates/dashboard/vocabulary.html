@@ -1,0 +1,32 @@
+{% extends "layouts/base.html" %}
+{% block title %}Sign Vocabulary{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8 grid md:grid-cols-2 gap-6">
+  <div class="bg-white rounded-2xl border border-slate-200 p-6">
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Validated Eswatini Sign Vocabulary</h2>
+    <div class="space-y-2.5">
+      {% for v in vocab %}
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div>
+            <span class="font-extrabold text-sm text-teal-700">{{ v.sign_label }}</span>
+            <p class="text-xs text-slate-600">{{ v.description }}</p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200">{{ v.category }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-6">
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Approved Practitioner Sign Responses</h2>
+    <div class="space-y-2.5">
+      {% for r in responses %}
+        <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+          <span class="font-bold text-sm text-blue-900">{{ r.label }}</span>
+          <p class="text-xs text-slate-600 mt-1">{{ r.text_content }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

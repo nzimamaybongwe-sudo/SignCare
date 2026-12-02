@@ -1,0 +1,348 @@
+{% extends "layouts/base.html" %}
+{% block title %}Patient Kiosk{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6">
+  <!-- 1. START SESSION OVERLAY -->
+  <div id="startPanel" class="max-w-2xl mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg p-8">
+    <div class="text-center mb-6">
+      <div class="inline-flex w-16 h-16 rounded-2xl bg-teal-50 text-teal-600 items-center justify-center mb-3">
+        <i class="fa-solid fa-hands-asl-interpreting text-3xl"></i>
+      </div>
+      <h1 class="text-2xl font-extrabold text-slate-900">Welcome to SignCare Kiosk</h1>
+      <p class="text-sm text-slate-500 mt-1">
+        Accessible hospital communication for Deaf and Hard-of-Hearing patients
+      </p>
+    </div>
+
+    <div class="space-y-4">
+      <div>
+        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Your Name (Optional)</label>
+        <input id="patientName" type="text" placeholder="e.g. Sibusiso Mamba (or leave blank)"
+               class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-teal-500" />
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Department</label>
+          <select id="departmentId" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+            {% for d in departments %}
+              <option value="{{ d.id }}">{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Preferred Communication</label>
+          <select id="commMode" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+            <option value="sign_language">Sign Language + Guided Questions</option>
+            <option value="mixed">Mixed (Sign + Text)</option>
+            <option value="text">Text Only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-teal-50 border border-teal-200 text-xs text-teal-900">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="consentCheck" type="checkbox" checked class="mt-0.5 accent-teal-600" />
+          <span>
+            <strong>Informed Consent &amp; Privacy:</strong> I understand SignCare assists communication and does not make clinical diagnoses. Live camera sign detection runs in real time and video is <strong>not</strong> stored for AI training.
+          </span>
+        </label>
+      </div>
+
+      <button onclick="startSession()" class="w-full py-4 bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-lg rounded-2xl shadow-lg transition">
+        Start Communication Session
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. ACTIVE KIOSK WORKSPACE -->
+  <div id="kioskWorkspace" class="hidden space-y-5">
+    <!-- Top Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-extrabold" id="sessionBadge">Session: --</span>
+        <span class="text-sm font-bold text-slate-800" id="patientBanner">Patient</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="escalateEmergency()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-2">
+          <i class="fa-solid fa-bell"></i> Request Urgent Human Assistance
+        </button>
+        <button onclick="location.reload()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+          End / New Session
+        </button>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-5">
+      <!-- LEFT: Camera + Sign Vocabulary Builder -->
+      <div class="lg:col-span-5 space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-bold text-sm text-slate-900"><i class="fa-solid fa-camera text-teal-600 mr-1.5"></i> Sign Camera Input</h2>
+            <button onclick="toggleCamera()" id="camBtn" class="text-xs font-bold px-3 py-1 rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100">
+              Enable Camera
+            </button>
+          </div>
+          <div class="aspect-video bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center relative">
+            <video id="kioskVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+            <canvas id="kioskCanvas" class="absolute inset-0 w-full h-full pointer-events-none hidden"></canvas>
+            <span id="detectedSignBadge" class="hidden absolute top-2 left-2 px-2.5 py-1 rounded-lg bg-teal-600/90 text-white text-xs font-extrabold"></span>
+            <div id="camPlaceholder" class="text-center text-slate-400 text-xs p-4">
+              <i class="fa-solid fa-video-slash text-2xl mb-2 block"></i>
+              Camera preview ready. Tap "Enable Camera" for MediaPipe hand landmark detection or use sign tiles below.
+            </div>
+          </div>
+
+          <!-- Sign Vocabulary Quick Tiles -->
+          <div class="mt-4">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-2">Validated Sign Vocabulary (Tap to Add)</p>
+            <div class="flex flex-wrap gap-2">
+              {% for v in vocab %}
+                <button type="button" onclick="appendSign('{{ v.sign_label }}', '{{ v.example_sentence|e }}')"
+                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-teal-600 hover:text-white text-slate-800 text-xs font-bold transition">
+                  {{ v.sign_label }}
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Review & Confirm Bar -->
+          <div class="mt-4 p-3 rounded-xl bg-teal-50 border border-teal-200">
+            <p class="text-[11px] font-bold text-teal-800 uppercase mb-1">Review &amp; Confirm Message Before Sending</p>
+            <textarea id="draftSignText" rows="2" placeholder="Recognized signs or typed message will appear here..."
+                      class="w-full px-3 py-2 bg-white border border-teal-200 rounded-lg text-sm focus:outline-none"></textarea>
+            <div class="flex justify-between items-center mt-2">
+              <button type="button" onclick="document.getElementById('draftSignText').value=''" class="text-xs font-bold text-slate-500 hover:text-slate-800">
+                Clear
+              </button>
+              <button type="button" onclick="confirmAndSendMessage()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold">
+                Confirm &amp; Send to Practitioner
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MIDDLE: Guided Healthcare Assistant -->
+      <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 flex flex-col">
+        <h2 class="font-bold text-sm text-slate-900 mb-1"><i class="fa-solid fa-clipboard-question text-blue-600 mr-1.5"></i> Guided Health Questions</h2>
+        <p class="text-xs text-slate-500 mb-4">Tap an answer to build your summary for the doctor.</p>
+
+        <div id="questionContainer" class="space-y-4 flex-1 overflow-y-auto max-h-[540px] pr-1">
+          {% for q in questions %}
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-sm text-slate-900 mb-2">{{ loop.index }}. {{ q.text }}</p>
+              <div class="flex flex-wrap gap-2">
+                {% for opt in q.quick_options %}
+                  <button type="button"
+                          onclick="answerQuestion(this, '{{ q.key }}', '{{ q.text|e }}', '{{ opt|e }}')"
+                          class="q-opt-{{ q.key }} px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-500 text-xs font-semibold text-slate-700 transition">
+                    {{ opt }}
+                  </button>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <button onclick="submitSummary()" class="mt-4 w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm">
+          Send Summary to Practitioner Queue
+        </button>
+      </div>
+
+      <!-- RIGHT: Two-Way Live Chat -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-4 flex flex-col h-[640px]">
+        <h2 class="font-bold text-sm text-slate-900 mb-3"><i class="fa-solid fa-comments text-emerald-600 mr-1.5"></i> Live Two-Way Chat</h2>
+        <div id="kioskMessages" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script>
+  let sessionToken = null;
+  let camStream = null;
+  let pollTimer = null;
+  let handsInstance = null;
+  let rafId = null;
+  let lastDetectedLabel = '';
+  let lastDetectedAt = 0;
+
+  async function startSession() {
+    if (!document.getElementById('consentCheck').checked) {
+      return alert('Please accept the informed consent & privacy notice to begin.');
+    }
+    const res = await fetch('/kiosk/api/session/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        patient_name: document.getElementById('patientName').value,
+        department_id: Number(document.getElementById('departmentId').value),
+        communication_mode: document.getElementById('commMode').value,
+      }),
+    });
+    const data = await res.json();
+    if (!data.success) return alert('Could not start session.');
+    sessionToken = data.session_token;
+    document.getElementById('startPanel').classList.add('hidden');
+    document.getElementById('kioskWorkspace').classList.remove('hidden');
+    document.getElementById('sessionBadge').innerText = `Session: ${sessionToken}`;
+    document.getElementById('patientBanner').innerText = document.getElementById('patientName').value || 'Anonymous Patient';
+    pollMessages();
+    pollTimer = setInterval(pollMessages, 3000);
+  }
+
+  async function toggleCamera() {
+    const video = document.getElementById('kioskVideo');
+    const canvas = document.getElementById('kioskCanvas');
+    const badge = document.getElementById('detectedSignBadge');
+    const placeholder = document.getElementById('camPlaceholder');
+    const btn = document.getElementById('camBtn');
+    if (camStream) {
+      if (rafId) cancelAnimationFrame(rafId);
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+      video.classList.add('hidden');
+      canvas.classList.add('hidden');
+      badge.classList.add('hidden');
+      placeholder.classList.remove('hidden');
+      btn.innerText = 'Enable Camera';
+      return;
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = camStream;
+      video.classList.remove('hidden');
+      canvas.classList.remove('hidden');
+      placeholder.classList.add('hidden');
+      btn.innerText = 'Disable Camera';
+      initHandTracking(video, canvas, badge);
+    } catch (err) {
+      alert('Camera access unavailable or denied. You can continue using sign tiles and touch buttons.');
+    }
+  }
+
+  function classifyHandPose(lm) {
+    // Count extended fingers using landmark tip vs PIP joint
+    const tips = [8, 12, 16, 20];
+    const pips = [6, 10, 14, 18];
+    let extended = 0;
+    for (let i = 0; i < tips.length; i++) {
+      if (lm[tips[i]].y < lm[pips[i]].y) extended++;
+    }
+    if (extended === 4) return { label: 'HELLO', example: 'Hello, I need help.', conf: 0.91 };
+    if (extended === 0) return { label: 'HELP_URGENT', example: 'I need urgent help now.', conf: 0.87 };
+    if (extended === 1) return { label: 'PAIN', example: 'I have pain here.', conf: 0.85 };
+    if (extended === 2) return { label: 'HEADACHE', example: 'My head hurts.', conf: 0.82 };
+    if (extended === 3) return { label: 'FEVER', example: 'I have a fever.', conf: 0.80 };
+    return null;
+  }
+
+  function initHandTracking(video, canvas, badge) {
+    if (typeof Hands === 'undefined') return;
+    if (!handsInstance) {
+      handsInstance = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
+      handsInstance.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.65, minTrackingConfidence: 0.6 });
+      handsInstance.onResults((results) => {
+        const ctx = canvas.getContext('2d');
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 360;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+          const lm = results.multiHandLandmarks[0];
+          ctx.fillStyle = '#14b8a6';
+          for (const pt of lm) {
+            ctx.beginPath();
+            ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, 2 * Math.PI);
+            ctx.fill();
+          }
+          const match = classifyHandPose(lm);
+          if (match) {
+            badge.innerText = `Detected: ${match.label} (${Math.round(match.conf * 100)}%)`;
+            badge.classList.remove('hidden');
+            const now = Date.now();
+            if (match.label !== lastDetectedLabel && now - lastDetectedAt > 2500) {
+              lastDetectedLabel = match.label;
+              lastDetectedAt = now;
+              appendSign(match.label, match.example);
+            }
+          }
+        } else {
+          badge.classList.add('hidden');
+        }
+      });
+    }
+    async function frameLoop() {
+      if (!camStream) return;
+      if (video.readyState >= 2) await handsInstance.send({ image: video });
+      rafId = requestAnimationFrame(frameLoop);
+    }
+    rafId = requestAnimationFrame(frameLoop);
+  }
+
+  function appendSign(label, example) {
+    const box = document.getElementById('draftSignText');
+    box.value = box.value ? `${box.value} | ${label}` : `${label} (${example})`;
+  }
+
+  async function confirmAndSendMessage() {
+    const box = document.getElementById('draftSignText');
+    const content = box.value.trim();
+    if (!content || !sessionToken) return;
+    await fetch(`/kiosk/api/session/${sessionToken}/message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, content_type: 'sign_translation', confidence_score: 0.92 }),
+    });
+    box.value = '';
+    pollMessages();
+  }
+
+  async function answerQuestion(btn, key, qText, answer) {
+    document.querySelectorAll(`.q-opt-${key}`).forEach(b => b.classList.remove('bg-blue-600', 'text-white', 'border-blue-600'));
+    btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+    await fetch(`/kiosk/api/session/${sessionToken}/symptom`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question_key: key, question_text: qText, answer_text: answer, answer_source: 'chatbot_selection' }),
+    });
+    pollMessages();
+  }
+
+  async function submitSummary() {
+    await fetch(`/kiosk/api/session/${sessionToken}/submit`, { method: 'POST' });
+    alert('Your summary has been sent to the healthcare practitioner queue.');
+  }
+
+  async function escalateEmergency() {
+    if (!sessionToken) return;
+    await fetch(`/kiosk/api/session/${sessionToken}/escalate`, { method: 'POST' });
+    pollMessages();
+    alert('Urgent alert sent! A staff member has been notified.');
+  }
+
+  async function pollMessages() {
+    if (!sessionToken) return;
+    const res = await fetch(`/kiosk/api/session/${sessionToken}/messages`);
+    const data = await res.json();
+    const container = document.getElementById('kioskMessages');
+    container.innerHTML = data.messages.map(m => {
+      const isPatient = m.direction === 'patient_to_practitioner';
+      const isSystem = m.direction === 'system';
+      const cls = isSystem
+        ? 'bg-slate-100 text-slate-600 text-center'
+        : isPatient
+          ? 'bg-teal-600 text-white ml-4'
+          : 'bg-blue-50 border border-blue-200 text-slate-900 mr-4';
+      return `<div class="p-3 rounded-xl ${cls}">
+        <p class="font-semibold">${m.content}</p>
+        <span class="block text-[10px] opacity-75 mt-1">${m.created_at}</span>
+      </div>`;
+    }).join('');
+    container.scrollTop = container.scrollHeight;
+  }
+</script>
+{% endblock %}

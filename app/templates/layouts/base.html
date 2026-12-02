@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SignCare{% endblock %} — Healthcare Accessibility Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <a href="{{ url_for('index') }}" class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-hands-asl-interpreting text-lg"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-lg text-slate-900 tracking-tight">SignCare</span>
+          <span class="block text-[11px] text-slate-500 -mt-1">Breaking Communication Barriers in Healthcare</span>
+        </div>
+      </a>
+
+      <nav class="flex items-center gap-2">
+        <a href="{{ url_for('kiosk.index') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-50 text-teal-700 hover:bg-teal-100 transition">
+          <i class="fa-solid fa-tablet-screen-button mr-1"></i> Patient Kiosk
+        </a>
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('dashboard.index') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition">
+            <i class="fa-solid fa-user-doctor mr-1"></i> Practitioner Desk
+          </a>
+          <a href="{{ url_for('dashboard.vocabulary') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+            <i class="fa-solid fa-book-medical mr-1"></i> Sign Vocabulary
+          </a>
+          {% if current_user.role in ('system_admin', 'facility_admin') %}
+            <a href="{{ url_for('dashboard.admin_panel') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 transition">
+              <i class="fa-solid fa-shield-halved mr-1"></i> Admin &amp; Audit
+            </a>
+          {% endif %}
+          <a href="{{ url_for('auth.logout') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition">
+            Logout
+          </a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition">
+            Practitioner Login
+          </a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="max-w-7xl mx-auto px-4 mt-4 space-y-2 w-full">
+        {% for category, msg in messages %}
+          <div class="px-4 py-3 rounded-xl text-sm font-semibold border {% if category == 'danger' %}bg-red-50 border-red-200 text-red-700{% else %}bg-teal-50 border-teal-200 text-teal-800{% endif %}">
+            {{ msg }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="flex-1">{% block content %}{% endblock %}</main>
+</body>
+</html>

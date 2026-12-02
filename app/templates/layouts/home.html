@@ -1,0 +1,57 @@
+{% extends "layouts/base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-12">
+  <div class="rounded-3xl bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-700 text-white p-10 shadow-xl mb-10">
+    <span class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-bold mb-4">
+      Kingdom of Eswatini • Healthcare Accessibility Platform
+    </span>
+    <h1 class="text-3xl md:text-4xl font-extrabold max-w-2xl leading-tight">
+      Two-Way Sign Language &amp; Accessible Communication for Healthcare
+    </h1>
+    <p class="text-teal-100 mt-3 max-w-2xl text-sm md:text-base">
+      SignCare bridges communication between deaf and hard-of-hearing patients and healthcare practitioners through interactive hospital kiosks, structured triage, and live two-way practitioner messaging.
+    </p>
+    <div class="flex flex-wrap gap-4 mt-7">
+      <a href="{{ url_for('kiosk.index') }}" class="px-6 py-3.5 rounded-2xl bg-white text-teal-800 font-extrabold text-sm shadow-lg hover:bg-teal-50 transition flex items-center gap-2">
+        <i class="fa-solid fa-tablet-screen-button"></i>
+        Launch Patient Kiosk
+      </a>
+      <a href="{{ url_for('dashboard.index') }}" class="px-6 py-3.5 rounded-2xl bg-teal-900/50 border border-white/25 text-white font-bold text-sm hover:bg-teal-900/70 transition flex items-center gap-2">
+        <i class="fa-solid fa-user-doctor"></i>
+        Open Practitioner Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-6">
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+      <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-video text-lg"></i>
+      </div>
+      <h3 class="font-bold text-slate-900">Sign &amp; Gesture Input</h3>
+      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+        Patients communicate using sign-language vocabulary, camera preview, or accessible touch buttons, with confirmation before sending.
+      </p>
+    </div>
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+      <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-clipboard-list text-lg"></i>
+      </div>
+      <h3 class="font-bold text-slate-900">Structured Triage Summary</h3>
+      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+        Guided questions capture chief complaint, pain location, duration, medications, and allergies without making clinical diagnoses.
+      </p>
+    </div>
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+      <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+      </div>
+      <h3 class="font-bold text-slate-900">Safety &amp; Human Verification</h3>
+      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+        Low-confidence translations are automatically flagged for clarification, and one-tap emergency escalation alerts staff immediately.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

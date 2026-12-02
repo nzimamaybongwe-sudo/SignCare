@@ -1,0 +1,200 @@
+{% extends "layouts/base.html" %}
+{% block title %}Practitioner Dashboard{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6">
+  <div class="grid lg:grid-cols-12 gap-5">
+    <!-- LEFT QUEUE -->
+    <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 h-[720px] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-slate-900 text-sm">Patient Queue</h2>
+        <button onclick="refreshQueue()" class="text-xs font-bold text-teal-600 hover:underline">Refresh</button>
+      </div>
+      <div id="queueList" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></div>
+    </div>
+
+    <!-- RIGHT WORKSPACE -->
+    <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 h-[720px] flex flex-col">
+      <div id="emptyDetail" class="m-auto text-center text-slate-400">
+        <i class="fa-solid fa-user-doctor text-4xl mb-3 block"></i>
+        <p class="text-sm font-semibold">Select a patient session from the queue to view summary and respond.</p>
+      </div>
+
+      <div id="detailPanel" class="hidden flex-col h-full">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="detPatient" class="text-lg font-extrabold text-slate-900">Patient</h2>
+              <span id="detPriority" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full">routine</span>
+              <span id="detStatus" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">waiting</span>
+            </div>
+            <p id="detMeta" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="claimSession()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+              Claim Consultation
+            </button>
+            <button onclick="completeSession()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Finalise
+            </button>
+          </div>
+        </div>
+
+        <!-- Structured Summary -->
+        <div class="grid sm:grid-cols-3 gap-3 my-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+          <div><span class="font-bold text-slate-500 block">Chief Complaint</span><span id="sumComplaint" class="font-semibold text-slate-900">-</span></div>
+          <div><span class="font-bold text-slate-500 block">Pain Location</span><span id="sumPain" class="font-semibold text-slate-900">-</span></div>
+          <div><span class="font-bold text-slate-500 block">Duration</span><span id="sumDuration" class="font-semibold text-slate-900">-</span></div>
+          <div><span class="font-bold text-slate-500 block">Medications</span><span id="sumMeds" class="font-semibold text-slate-900">-</span></div>
+          <div><span class="font-bold text-slate-500 block">Allergies</span><span id="sumAllergies" class="font-semibold text-slate-900">-</span></div>
+          <div><span class="font-bold text-slate-500 block">Summary Status</span><span id="sumStatus" class="font-semibold text-teal-700">-</span></div>
+        </div>
+
+        <!-- Messages -->
+        <div id="detMessages" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs mb-4"></div>
+
+        <!-- Approved Sign Responses -->
+        <div class="mb-3">
+          <p class="text-[11px] font-bold text-slate-500 uppercase mb-1.5">Approved Sign-Language Quick Responses</p>
+          <div class="flex flex-wrap gap-1.5">
+            {% for r in sign_responses %}
+              <button type="button" onclick="sendReply('{{ r.text_content|e }}', 'sign_video')"
+                      class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-600 hover:text-white text-teal-800 text-[11px] font-bold transition">
+                {{ r.label }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Custom Reply with Voice-to-Text -->
+        <form onsubmit="handleReplySubmit(event)" class="flex gap-2">
+          <input id="replyInput" type="text" placeholder="Type or speak a response to send to the patient kiosk..."
+                 class="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button type="button" onclick="startDictation()" id="micBtn" title="Speak response (Speech-to-Text)"
+                  class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+            <i class="fa-solid fa-microphone"></i>
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
+            Send
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let activeSessionId = null;
+
+  async function refreshQueue() {
+    const res = await fetch('/dashboard/api/sessions');
+    const data = await res.json();
+    const list = document.getElementById('queueList');
+    list.innerHTML = data.sessions.map(s => {
+      const pBadge = s.priority === 'emergency'
+        ? 'bg-red-100 text-red-700'
+        : s.priority === 'urgent' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600';
+      const activeCls = s.id === activeSessionId ? 'border-blue-500 bg-blue-50/40' : 'border-slate-200';
+      return `<button onclick="openSession(${s.id})" class="w-full text-left p-3.5 rounded-xl border ${activeCls} hover:border-blue-400 transition">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-sm text-slate-900">${s.patient_name}</span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${pBadge}">${s.priority}</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">${s.chief_complaint || 'New session'} • ${s.started_at}</p>
+        <div class="flex items-center justify-between mt-1.5 text-[11px]">
+          <span class="text-slate-400">${s.department}</span>
+          ${s.flagged_count > 0 ? `<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> ${s.flagged_count} flagged</span>` : ''}
+        </div>
+      </button>`;
+    }).join('');
+  }
+
+  async function openSession(id) {
+    activeSessionId = id;
+    const res = await fetch(`/dashboard/api/session/${id}`);
+    const data = await res.json();
+    document.getElementById('emptyDetail').classList.add('hidden');
+    const panel = document.getElementById('detailPanel');
+    panel.classList.remove('hidden');
+    panel.classList.add('flex');
+
+    document.getElementById('detPatient').innerText = data.session.patient_name;
+    document.getElementById('detPriority').innerText = data.session.priority;
+    document.getElementById('detStatus').innerText = data.session.status;
+    document.getElementById('detMeta').innerText = `${data.session.session_token} • ${data.session.department} • Started ${data.session.started_at}`;
+
+    document.getElementById('sumComplaint').innerText = data.summary.chief_complaint || '-';
+    document.getElementById('sumPain').innerText = data.summary.pain_location || '-';
+    document.getElementById('sumDuration').innerText = data.summary.symptom_duration || '-';
+    document.getElementById('sumMeds').innerText = data.summary.current_medications || '-';
+    document.getElementById('sumAllergies').innerText = data.summary.known_allergies || '-';
+    document.getElementById('sumStatus').innerText = data.summary.summary_status;
+
+    const msgBox = document.getElementById('detMessages');
+    msgBox.innerHTML = data.messages.map(m => {
+      const isDoc = m.direction === 'practitioner_to_patient';
+      const flagHtml = m.is_flagged ? `<span class="block text-[10px] font-bold text-amber-700 mt-1"><i class="fa-solid fa-triangle-exclamation"></i> ${m.flag_reason}</span>` : '';
+      const cls = m.is_flagged
+        ? 'bg-amber-50 border border-amber-300 text-slate-900'
+        : isDoc ? 'bg-blue-600 text-white ml-8' : 'bg-slate-100 text-slate-900 mr-8';
+      return `<div class="p-3 rounded-xl ${cls}">
+        <p class="font-semibold">${m.content}</p>
+        ${flagHtml}
+        <span class="block text-[10px] opacity-70 mt-1">${m.created_at}</span>
+      </div>`;
+    }).join('');
+    msgBox.scrollTop = msgBox.scrollHeight;
+    refreshQueue();
+  }
+
+  async function sendReply(content, contentType = 'text') {
+    if (!activeSessionId || !content.trim()) return;
+    await fetch(`/dashboard/api/session/${activeSessionId}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, content_type: contentType }),
+    });
+    openSession(activeSessionId);
+  }
+
+  function handleReplySubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('replyInput');
+    sendReply(input.value, 'text');
+    input.value = '';
+  }
+
+  async function claimSession() {
+    if (!activeSessionId) return;
+    await fetch(`/dashboard/api/session/${activeSessionId}/claim`, { method: 'POST' });
+    openSession(activeSessionId);
+  }
+
+  async function completeSession() {
+    if (!activeSessionId) return;
+    await fetch(`/dashboard/api/session/${activeSessionId}/complete`, { method: 'POST' });
+    openSession(activeSessionId);
+  }
+
+  function startDictation() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return alert('Speech recognition is not supported in this browser.');
+    const rec = new SpeechRec();
+    rec.lang = 'en-US';
+    const btn = document.getElementById('micBtn');
+    btn.classList.add('bg-red-100', 'text-red-600');
+    rec.onresult = (event) => {
+      document.getElementById('replyInput').value = event.results[0][0].transcript;
+      btn.classList.remove('bg-red-100', 'text-red-600');
+    };
+    rec.onerror = () => btn.classList.remove('bg-red-100', 'text-red-600');
+    rec.onend = () => btn.classList.remove('bg-red-100', 'text-red-600');
+    rec.start();
+  }
+
+  refreshQueue();
+  setInterval(() => {
+    refreshQueue();
+    if (activeSessionId) openSession(activeSessionId);
+  }, 5000);
+</script>
+{% endblock %}

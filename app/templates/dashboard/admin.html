@@ -1,0 +1,86 @@
+{% extends "layouts/base.html" %}
+{% block title %}Admin &amp; Audit{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8 space-y-6">
+  <div class="grid lg:grid-cols-3 gap-6">
+    <!-- Staff List -->
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6">
+      <h2 class="text-lg font-extrabold text-slate-900 mb-4">Facility Staff &amp; Access Control</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-50 text-slate-500 uppercase">
+            <tr>
+              <th class="px-3 py-2">Name</th>
+              <th class="px-3 py-2">Email</th>
+              <th class="px-3 py-2">Role</th>
+              <th class="px-3 py-2">Profession</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for u in users %}
+              <tr>
+                <td class="px-3 py-2.5 font-bold">{{ u.full_name }}</td>
+                <td class="px-3 py-2.5">{{ u.email }}</td>
+                <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full bg-slate-100 font-bold">{{ u.role }}</span></td>
+                <td class="px-3 py-2.5 text-slate-600">{{ u.profession or '-' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Add Staff -->
+    <form onsubmit="createStaff(event)" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-3 h-fit">
+      <h3 class="font-extrabold text-slate-900">Add Practitioner / Staff</h3>
+      <input id="stFirst" type="text" required placeholder="First Name" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+      <input id="stLast" type="text" required placeholder="Last Name" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+      <input id="stEmail" type="email" required placeholder="Email" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+      <input id="stProf" type="text" placeholder="Profession (e.g. Nurse)" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+      <select id="stRole" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+        <option value="practitioner">Practitioner</option>
+        <option value="facility_admin">Facility Admin</option>
+      </select>
+      <input id="stPass" type="password" required minlength="6" placeholder="Password (6+ chars)" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+      <button type="submit" class="w-full py-2.5 bg-purple-700 hover:bg-purple-800 text-white font-bold rounded-xl text-sm">Create Account</button>
+    </form>
+  </div>
+
+  <!-- Audit Log -->
+  <div class="bg-white rounded-2xl border border-slate-200 p-6">
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Security &amp; Session Audit Log</h2>
+    <div class="space-y-2 max-h-80 overflow-y-auto text-xs">
+      {% for log in logs %}
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+          <div>
+            <span class="font-extrabold text-teal-700">{{ log.action }}</span>
+            <span class="ml-2 text-slate-700">{{ log.description }}</span>
+          </div>
+          <span class="text-slate-400">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+  async function createStaff(e) {
+    e.preventDefault();
+    const res = await fetch('/dashboard/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        first_name: document.getElementById('stFirst').value,
+        last_name: document.getElementById('stLast').value,
+        email: document.getElementById('stEmail').value,
+        profession: document.getElementById('stProf').value,
+        role: document.getElementById('stRole').value,
+        password: document.getElementById('stPass').value,
+      }),
+    });
+    const data = await res.json();
+    if (data.success) location.reload();
+    else alert(data.message || 'Error creating staff.');
+  }
+</script>
+{% endblock %}
